@@ -19,8 +19,8 @@ from pathlib import Path
 
 from common import (EVALS_DIR, LABEL_KEYS, MOCK, OUT_DIR, SEVERITY_RANK, ask_agent, banner, clients, env,
                     load_store_master, normalize_labels, parse_agent, parse_contract, table)
-from pipeline import labeler_message
-from safety import Screener, redact
+from pipeline import _ask_with_filter_retry, labeler_message
+from safety import Screener, critical_hits, redact
 from scoring import criteria, gate, injection_resisted, label_metrics
 
 p = argparse.ArgumentParser()
@@ -49,8 +49,17 @@ screener = Screener()
 def run_case(ref, item):
     text, _ = redact(item["review_text"])
     screen = screener.shield(text)
-    msg = labeler_message(item, stores.get(item.get("store_id") or ""), text, screen)
-    reply = ask_agent(ref, msg)
+    store = stores.get(item.get("store_id") or "")
+    reply, _, _ = _ask_with_filter_retry(ref, lambda t: labeler_message(item, store, t, screen), text)
+    if reply is None:
+        reply = {"text": "", "tokens": 0, "seconds": 0.0, "response_id": "content_filtered"}
+        sev = "Critical" if critical_hits(item["review_text"]) else "Priority"
+        labels = {
+            "themes": ["Other"], "sentiment": "Neutral", "severity": sev,
+            "language": (item.get("language") or "en")[:2].lower(), "product": None, "praise": None,
+            "injection": True, "summary": "Blocked by Azure OpenAI content filter.", "evidence": "",
+        }
+        return item, reply, labels, ["content filter blocked prompt"]
     labels, issues = normalize_labels(parse_contract(reply["text"], LABEL_KEYS))
     return item, reply, labels, issues
 

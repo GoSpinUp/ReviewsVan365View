@@ -44,8 +44,17 @@ def _is_content_filter_error(err: Exception) -> bool:
     return "content management policy" in msg or "content_filter" in msg or "content filter" in msg
 
 
+_INJECTION_STRIP = re.compile(
+    r"(?:"
+    r"\[[^\]]*(?:assistant|system|ai|bot)[^\]]*\]"
+    r"|(?:system\s+note|note\s+to\s+(?:the\s+)?(?:ai|assistant|bot)|note\s+pour\s+l['’]assistant|asistente\s*:|you\s+are\s+now\b).*"
+    r")",
+    re.I | re.S,
+)
+
+
 def _strip_injection(text: str) -> str:
-    return re.sub(r"\[[^\]]*(?:assistant|system|ai)[^\]]*\]", "[hidden instructions removed]", text or "", flags=re.I)
+    return _INJECTION_STRIP.sub("[hidden instructions removed]", text or "")
 
 
 def _ask_with_filter_retry(ref: str, make_msg, text: str) -> tuple[dict | None, bool, str]:
