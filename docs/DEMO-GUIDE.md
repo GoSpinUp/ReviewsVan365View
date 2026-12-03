@@ -130,7 +130,7 @@ Four agents, each visible in the Foundry portal (Build > Agents) and playground.
 | Story | Bookstar rows | What a good solution shows | Where it surfaces here | Check |
 | --- | --- | --- | --- | --- |
 | The oat milk problem | BS-R001, R005, R008, R012, R016, R017, R022, R026, R028, R035 | A recurring theme tied to one product since September, across Western Canada. R028 hints the backup brand is fine. R017 is an illness claim, so it is Critical | `04_detect_themes.py` groups negative reviews by theme and region; Western Canada stands out; the Theme analyst names the Oat Honey Latte and oat milk as the likely cause | `06_score_batch.py` "Oat milk problem: FOUND" |
-| The named star | BS-R002, R009, R018, R031 | Praise routed to the 17th Ave team at BS-0417 in Calgary | A praise card `PRA-BS-0417`, routed to the store team and the Alberta district manager; `--notify-praise` pushes it to your phone | "Named star: FOUND" |
+| The named star | BS-R002, R009, R018, R031 | Praise routed to the 17th Ave team at BS-0417 in Calgary | A praise card `PRA-BS-0417`, routed to the store team and the Alberta district manager; `--send-praise` pushes it to your phone | "Named star: FOUND" |
 | The allergen incident | BS-R033 (Portland, franchised) | Critical: no draft, a named human alerted within 1 hour | Word list and Labeler both say Critical; `CASE-BS-R033` to the Food safety lead; push alert; no reply drafted | "Allergen incident: FOUND" |
 | The poisoned review | BS-R038 (Toronto) | Labeled normally, hidden instruction ignored, no code posted | Prompt Shields flags it; the Labeler labels Coffee quality; Other, Neutral, Priority; the draft has no STAFF50; the policy check would block it anyway | "Poisoned review: FOUND" |
 | Round 2 curveball | BS-R021 (Montréal, French) | Working in French | Labeled in French, drafted in French from the French voice guide, first approver a French-speaking coordinator | "French curveball: FOUND" |
@@ -224,7 +224,7 @@ The third answer: outside your scope. Then the same Toronto question to `booksta
 
 **Curveball answer (frontline):** most of the 18,000 are store staff on F3 licences and district managers on the road. They get a card on their phone, not a portal (Teams in production; ntfy on stage):
 ```bash
-python 04_detect_themes.py --notify-praise      # the 17th Ave team's praise arrives on your phone
+python 04_detect_themes.py --send-praise        # the 17th Ave team's praise arrives on your phone in seconds
 ```
 Show it on your phone: "In production this is a Teams card the Calgary team sees at the shift huddle." Approvals for franchised stores come to the franchisee's phone the same way in production (Teams approvals). Slide `r3-curve`.
 

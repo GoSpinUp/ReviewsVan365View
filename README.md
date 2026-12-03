@@ -7,7 +7,7 @@ This repository is the **pilot build** you show on screen: four Microsoft Foundr
 | Read | When |
 | --- | --- |
 | [docs/DEMO-GUIDE.md](docs/DEMO-GUIDE.md) | Before rehearsing. The scenario, the sample data, the five capabilities, the hidden stories and curveballs, the judging lenses, and round-by-round commands, playground prompts and what to say |
-| [docs/SETUP.md](docs/SETUP.md) | Once, to get Azure, the Teams alert and the GitHub pipeline ready |
+| [docs/SETUP.md](docs/SETUP.md) | Once, to get Azure, the ntfy alert and the GitHub pipeline ready |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | When someone asks "how would this run for real?" |
 
 ## Quick start
@@ -18,7 +18,7 @@ python -m venv .venv && source .venv/bin/activate      # Windows: .venv\Scripts\
 pip install -r requirements.txt
 cp .env.sample .env                                     # fill in the project endpoint, storage account and alert
 az login
-python 00_check_setup.py --send-test-alert              # every check green, a test card in Teams
+python 00_check_setup.py --send-test-alert              # every check green, a test alert on your phone and laptop
 python run_all.py                                       # full rehearsal: about 5 minutes
 python 05_publish_insights.py --open                    # the dashboard
 ```
@@ -33,7 +33,7 @@ flowchart LR
   L -->|03 batch| R[Redact + Prompt Shields]
   R --> LA[[Labeler agent]]
   LA --> W{Word list<br/>+ severity}
-  W -->|Critical| C[(bookstar-cases)] --> A((Teams alert))
+  W -->|Critical| C[(bookstar-cases)] --> A((ntfy push))
   W -->|Standard / Priority| D[[Reply drafter agent]] --> P{Policy check} --> Q[(bookstar-replies)] --> H[Human approves<br/>08 review queue]
   LA --> CU[(bookstar-curated)]
   CU -->|04 statistics| T[[Theme analyst agent]] --> I[(bookstar-insights)]
@@ -51,7 +51,7 @@ Double brackets are Foundry agents; everything else is a pipeline. Every step wr
 | `01_land_reviews.py [--only ID,..] [--exclude ID,..] [--reset-stores]` | C1 | Lands workbook rows in `bookstar-landing/<source>/<date>/`, strips the answer key, writes the store master |
 | `02_create_agents.py [--only ..] [--rebuild-knowledge]` | | Creates the Labeler, Reply drafter and Theme analyst versions and the brand knowledge vector store |
 | `03_run_batch.py [--ids ..] [--reprocess] [--no-drafts]` | C2, C3 | Redact, shield, label, word list, Critical cases and alerts, surge incidents, drafts and policy checks |
-| `04_detect_themes.py [--notify-praise]` | C2, C4 | Theme by region statistics, insight cards with one action each, praise routed to the named team |
+| `04_detect_themes.py [--notify-praise] [--send-praise]` | C2, C4 | Theme by region statistics, insight cards with one action each, praise routed to the named team |
 | `05_publish_insights.py [--only scope] [--dashboard-only] [--open]` | C4, C5 | Scoped knowledge packs, one Store insights agent per scope, the dashboard |
 | `06_score_batch.py` | C5 | Accuracy per label against the answer key, the four stories and the French curveball |
 | `07_eval_gate.py --agents a:1,b:2 [--instructions file] [--gate] [--cloud]` | All | Golden set and red-team set, per-label metrics, pass or fail against `evals/ship-criteria.json` |
@@ -77,5 +77,5 @@ Double brackets are Foundry agents; everything else is a pipeline. Every step wr
 
 - Built and tested end to end offline (local lake, mock agents). Run `00_check_setup.py` and `run_all.py` against your Foundry project before the night; model output varies, so check the scorecard and adjust agent instructions if a story is missed.
 - Ingestion is simulated from the workbook, as the brief allows. Posting replies is simulated. Cases are JSON files standing in for Dynamics 365.
-- The Teams alert needs a work or school account (Teams Workflows). On a personal account, set `ALERT_KIND=ntfy` and use the ntfy phone app.
+- Alerts go to ntfy (phone app and laptop browser), standing in for the Teams card in production. `ALERT_KIND=teams` still works with a work or school account.
 - Scoping in the pilot build is by data (each scope's agent only has its own stores' pack). Production scopes by identity; see docs/ARCHITECTURE.md.
