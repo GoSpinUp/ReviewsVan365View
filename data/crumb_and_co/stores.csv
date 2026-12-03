@@ -1,0 +1,7 @@
+store_id,brand,store_name,city,province_state,country,region,district,ownership,franchisee,district_manager_role,store_team
+CC-014,Crumb and Co,Crumb and Co Main Street,Vancouver,BC,CA,Western Canada,BC Lower Mainland,Corporate,,District manager - BC Lower Mainland,Main Street bakery team
+CC-022,Crumb and Co,Crumb and Co Fort Street,Victoria,BC,CA,Western Canada,Vancouver Island,Corporate,,District manager - Vancouver Island,Fort Street bakery team
+CC-031,Crumb and Co,Crumb and Co Kensington,Calgary,AB,CA,Western Canada,Alberta,Corporate,,District manager - Alberta,Kensington bakery team
+CC-047,Crumb and Co,Crumb and Co Old Strathcona,Edmonton,AB,CA,Western Canada,Alberta,Corporate,,District manager - Alberta,Old Strathcona bakery team
+CC-063,Crumb and Co,Crumb and Co Ballard,Seattle,WA,US,US Pacific Northwest,Puget Sound,Corporate,,District manager - Puget Sound,Ballard bakery team
+CC-088,Crumb and Co,Crumb and Co Mile End,Montréal,QC,CA,Quebec,Montréal,Corporate,,District manager - Montréal,Mile End bakery team

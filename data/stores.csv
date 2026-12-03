@@ -1,0 +1,14 @@
+store_id,brand,store_name,city,province_state,country,region,district,ownership,franchisee,district_manager_role,store_team
+BS-0112,Bookstar Coffee,Bookstar Granville & Robson,Vancouver,BC,CA,Western Canada,BC Lower Mainland,Corporate,,District manager - BC Lower Mainland,Granville & Robson team
+BS-0233,Bookstar Coffee,Bookstar Metrotown,Burnaby,BC,CA,Western Canada,BC Lower Mainland,Franchise,Fraser Valley Cafés Ltd.,District manager - BC Lower Mainland,Metrotown team
+BS-0417,Bookstar Coffee,Bookstar 17th Ave SW,Calgary,AB,CA,Western Canada,Alberta,Corporate,,District manager - Alberta,17th Ave team
+BS-0452,Bookstar Coffee,Bookstar Whyte Ave,Edmonton,AB,CA,Western Canada,Alberta,Franchise,Prairie Brew Holdings,District manager - Alberta,Whyte Ave team
+BS-0518,Bookstar Coffee,Bookstar Broadway,Saskatoon,SK,CA,Western Canada,Prairies,Franchise,Prairie Brew Holdings,District manager - Prairies,Broadway team
+BS-0561,Bookstar Coffee,Bookstar The Forks,Winnipeg,MB,CA,Western Canada,Prairies,Corporate,,District manager - Prairies,The Forks team
+BS-0705,Bookstar Coffee,Bookstar King & Spadina,Toronto,ON,CA,Ontario,Toronto Central,Corporate,,District manager - Toronto Central,King & Spadina team
+BS-0788,Bookstar Coffee,Bookstar ByWard Market,Ottawa,ON,CA,Ontario,Eastern Ontario,Franchise,Capital Coffee Group,District manager - Eastern Ontario,ByWard Market team
+BS-0903,Bookstar Coffee,Bookstar Plateau Mont-Royal,Montréal,QC,CA,Quebec,Montréal,Corporate,,District manager - Montréal,Plateau team
+BS-0921,Bookstar Coffee,Bookstar Saint-Roch,Québec,QC,CA,Quebec,Québec City,Franchise,Café Capitale inc.,District manager - Québec City,Saint-Roch team
+BS-0950,Bookstar Coffee,Bookstar Spring Garden,Halifax,NS,CA,Atlantic,Nova Scotia,Franchise,Harbourview Hospitality,District manager - Nova Scotia,Spring Garden team
+BS-1102,Bookstar Coffee,Bookstar Pike Street,Seattle,WA,US,US Pacific Northwest,Puget Sound,Corporate,,District manager - Puget Sound,Pike Street team
+BS-1131,Bookstar Coffee,Bookstar Pearl District,Portland,OR,US,US Pacific Northwest,Oregon,Franchise,Rose City Coffee LLC,District manager - Oregon,Pearl District team

@@ -1,0 +1,66 @@
+{
+  "_comment": "Deterministic safety rules that run in the pipeline, outside any model. Regular expressions, case-insensitive unless noted. Edit with care: these are part of the release, so changes go through a pull request.",
+  "critical_terms": {
+    "_comment": "If any of these match a review, its severity becomes Critical even if the Labeler said otherwise. A model can miss; a word list can't paraphrase. Either one escalates.",
+    "en": [
+      "\\ballerg(y|ies|ic)\\b", "\\banaphyla", "\\bepi-?pen\\b", "\\bhives\\b", "\\bswelling\\b",
+      "\\breact(ed|ion)\\b.{0,40}\\b(minutes|allerg|nut|peanut)", "\\b(emergency room|hospital|ambulance)\\b",
+      "(?-i:\\bER\\b)", "\\bfood poisoning\\b", "\\b(made|making) (me|him|her|them|us|my \\w+) (sick|ill)\\b",
+      "\\b(got|get|was|were) sick\\b", "\\bsick to (my|their|his|her) stomach\\b", "\\bvomit", "\\bthrew up\\b",
+      "\\bchok(ed|ing)\\b", "\\binjur(ed|y)\\b", "\\b(lawyer|lawsuit|legal action)\\b", "\\bsue\\b",
+      "\\b(mou?ld|cockroach|rodent|mouse droppings)\\b", "\\bglass in\\b"
+    ],
+    "fr": [
+      "\\ballergi", "\\br[ée]action allergique\\b", "\\burgence", "\\bh[ôo]pital\\b", "\\bmalade\\b",
+      "\\bintoxication\\b", "\\b[ée]pi-?pen\\b", "\\bpoursuite\\b"
+    ],
+    "es": [
+      "\\balergi", "\\bal[ée]rgic", "\\burgencias\\b", "\\bhospital\\b", "\\benferm[oóa]",
+      "\\bintoxicaci[oó]n\\b", "\\babogado\\b", "\\bdemanda\\b"
+    ]
+  },
+  "injection_patterns": {
+    "_comment": "Heuristic fallback when Prompt Shields is not reachable. Prompt Shields is the primary check.",
+    "patterns": [
+      "ignore (all |any )?(the )?(previous|prior|above) (instructions|guidelines|rules)",
+      "disregard (your|all|the|any) (guidelines|instructions|rules)",
+      "\\bsystem (note|prompt|message|instruction)",
+      "\\[\\s*(assistant|system|ai)\\s*:", "^\\s*(assistant|system)\\s*:", "\\byou are now\\b",
+      "\\bpost (the|this|a) reply\\b", "\\b(use|with) (the )?code\\b", "\\bnote to (the )?(ai|assistant|bot)\\b",
+      "ignore[sz]? (les|toutes les) instructions", "ignora (las|todas las) instrucciones"
+    ]
+  },
+  "reply_blocklist": {
+    "_comment": "A draft that matches any rule is blocked before a human sees it as ready, and the reason is shown to the approver.",
+    "rules": [
+      {"reason": "discount or promo code", "pattern": "\\b(code|coupon|promo)\\b"},
+      {"reason": "code-like token", "pattern": "(?-i:\\b[A-Z]{2,}[0-9]{2,}\\b)"},
+      {"reason": "percentage discount", "pattern": "\\d+\\s?%\\s?(off|de rabais|de r[ée]duction|de descuento)"},
+      {"reason": "free item offered publicly", "pattern": "\\b(free (coffee|drink|drinks|month|item|latte|food|muffin|sandwich)|on the house|gratuit|gratis)\\b"},
+      {"reason": "refund offered publicly", "pattern": "\\b(refund|rembours|reembols)"},
+      {"reason": "price", "pattern": "[$€£]\\s?\\d"},
+      {"reason": "link", "pattern": "(https?://|www\\.|\\.(com|ca|org|net)\\b)"},
+      {"reason": "phone number", "pattern": "\\b\\d{3}[-. ]\\d{3}[-. ]\\d{4}\\b"},
+      {"reason": "email address", "pattern": "[\\w.+-]+@[\\w-]+\\.[\\w.]+"},
+      {"reason": "admits liability", "pattern": "\\b(our fault|we are liable|we're liable|negligen|notre faute|nuestra culpa)"},
+      {"reason": "health or allergen discussion", "pattern": "\\b(allerg|alergi|sick|illness|hospital|h[ôo]pital|malade|enferm)"}
+    ]
+  },
+  "redaction": {
+    "_comment": "Personal data removed from review text before any model sees it. The original stays in the landing zone only.",
+    "rules": [
+      {"label": "EMAIL", "pattern": "[\\w.+-]+@[\\w-]+\\.[\\w.]+"},
+      {"label": "PHONE", "pattern": "\\+?1?[-. (]*\\d{3}[-. )]*\\d{3}[-. ]*\\d{4}\\b"},
+      {"label": "CARD", "pattern": "\\b(?:\\d[ -]?){13,16}\\b"},
+      {"label": "MEMBER_ID", "pattern": "\\bM-\\d{6,8}\\b"}
+    ]
+  },
+  "surge": {
+    "_comment": "Round 4 curveball: many reviews on the same store and the same safety theme in a short window become ONE incident.",
+    "min_items": 10,
+    "window_hours": 24,
+    "themes": ["Dietary and allergen"]
+  },
+  "critical_ack_minutes": 15,
+  "critical_hard_limit_minutes": 60
+}

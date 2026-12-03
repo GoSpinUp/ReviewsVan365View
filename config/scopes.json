@@ -1,0 +1,26 @@
+{
+  "_comment": "One Store insights agent per scope. Each agent's knowledge holds ONLY its scope's stores, so it cannot answer about anyone else's stores. In production this is enforced with Entra groups and row-level security on the signed-in user's identity; in the demo the data each agent can search is the boundary.",
+  "scopes": [
+    {
+      "id": "hq",
+      "agent": "bookstar-insights-hq",
+      "name": "Bookstar HQ, Customer Experience",
+      "audience": "Dana Whitfield (VP Customer Experience), executives and the insights team",
+      "filter": {}
+    },
+    {
+      "id": "western-canada",
+      "agent": "bookstar-insights-western-canada",
+      "name": "Western Canada region",
+      "audience": "The Western Canada regional director and district managers",
+      "filter": {"region": ["Western Canada"]}
+    },
+    {
+      "id": "prairie-brew",
+      "agent": "bookstar-insights-prairie-brew",
+      "name": "Prairie Brew Holdings (franchisee)",
+      "audience": "The franchise owner and their district manager",
+      "filter": {"franchisee": ["Prairie Brew Holdings"]}
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+scripts/.env
+local-lake/
+out/
+__pycache__/
+*.pyc
+.venv/

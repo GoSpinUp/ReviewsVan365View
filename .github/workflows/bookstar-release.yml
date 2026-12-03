@@ -1,0 +1,89 @@
+# Evaluate every change to the Bookstar agents, block regressions, and release only after a human approves.
+#
+# One-time setup (docs/SETUP.md, "Release pipeline"):
+#   Repository variables: AZURE_CLIENT_ID, AZURE_TENANT_ID, AZURE_SUBSCRIPTION_ID, AZURE_AI_PROJECT_ENDPOINT
+#   Optional variables:   AGENT_MODEL, JUDGE_MODEL, PRODUCTION_LABELER (for example bookstar-labeler:3), GUARDRAIL_NAME
+#   Environment "production" with required reviewers: the human "ship it" decision.
+# Round 3 demo: a pull request that swaps agents/labeler.md for the "shorter, faster" prompt fails the gate.
+name: Bookstar agents - evaluate and release
+
+on:
+  pull_request:
+    branches: [main]
+    paths: ["agents/**", "knowledge/**", "evals/**", "config/safety.json"]
+  push:
+    branches: [main]
+    paths: ["agents/**", "knowledge/**", "config/safety.json"]
+  workflow_dispatch:
+
+permissions:
+  id-token: write   # Entra ID sign-in through OIDC, no secrets stored
+  contents: read
+
+env:
+  AZURE_AI_PROJECT_ENDPOINT: ${{ vars.AZURE_AI_PROJECT_ENDPOINT }}
+  AGENT_MODEL: ${{ vars.AGENT_MODEL || 'gpt-chat-latest' }}
+  JUDGE_MODEL: ${{ vars.JUDGE_MODEL || 'model-router' }}
+  GUARDRAIL_NAME: ${{ vars.GUARDRAIL_NAME }}
+  STORAGE_MODE: local          # the gate needs no lake
+  ALERT_KIND: none
+  PROMPT_SHIELDS: "true"
+
+jobs:
+  evaluate:
+    name: Evaluate candidate Labeler
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - run: pip install -r scripts/requirements.txt
+
+      - name: Sign in to Azure (OIDC)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Candidate version, compared with production, gated on evals/ship-criteria.json
+        working-directory: scripts
+        run: |
+          python 07_eval_gate.py --agents "${{ vars.PRODUCTION_LABELER }}" \
+            --instructions ../agents/labeler.md --candidate-name bookstar-labeler-ci \
+            --gate --out ../eval-results.json
+
+      - name: Keep the results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: eval-results
+          path: eval-results.json
+          if-no-files-found: ignore
+
+  release:
+    name: Release to production
+    needs: evaluate
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production   # required reviewers approve here: ship it or not?
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r scripts/requirements.txt
+      - name: Sign in to Azure (OIDC)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Create the production agent versions
+        working-directory: scripts
+        run: |
+          python 02_create_agents.py | tee release.log
+          echo "Released: $(tail -n 1 release.log). Set PRODUCTION_LABELER to it so the next pull request compares against it." >> "$GITHUB_STEP_SUMMARY"

@@ -1,0 +1,7 @@
+azure-ai-projects>=2.11.0
+azure-identity>=1.27.0
+azure-storage-blob>=12.31.0
+openai>=3.50.0
+python-dotenv>=1.0.0
+openpyxl>=3.1.0
+requests>=2.32.0
