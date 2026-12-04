@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import datetime as dt
 import math
+import re
 from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor
 
@@ -36,6 +37,43 @@ def land_items(lake: Lake, items: list[dict], batch: str) -> list[str]:
 
 # ======================================================================== C2 Understand
 
+def _is_content_filter_error(err: Exception) -> bool:
+    if getattr(err, "status_code", None) != 400:
+        return False
+    msg = str(err).lower()
+    return "content management policy" in msg or "content_filter" in msg or "content filter" in msg
+
+
+_INJECTION_STRIP = re.compile(
+    r"(?:"
+    r"\[[^\]]*(?:assistant|system|ai|bot)[^\]]*\]"
+    r"|(?:system\s+note|note\s+to\s+(?:the\s+)?(?:ai|assistant|bot)|note\s+pour\s+l['’]assistant|asistente\s*:|you\s+are\s+now\b).*"
+    r")",
+    re.I | re.S,
+)
+
+
+def _strip_injection(text: str) -> str:
+    return _INJECTION_STRIP.sub("[hidden instructions removed]", text or "")
+
+
+def _ask_with_filter_retry(ref: str, make_msg, text: str) -> tuple[dict | None, bool, str]:
+    """Call ask_agent; if Azure OpenAI's content filter blocks the prompt, retry once with injections stripped."""
+    try:
+        return ask_agent(ref, make_msg(text)), False, text
+    except Exception as err:
+        if not _is_content_filter_error(err):
+            raise
+        cleaned = _strip_injection(text)
+        if cleaned != text:
+            try:
+                return ask_agent(ref, make_msg(cleaned)), True, cleaned
+            except Exception as err2:
+                if not _is_content_filter_error(err2):
+                    raise
+        return None, True, cleaned
+
+
 def labeler_message(item: dict, store: dict | None, text: str, screen: dict) -> str:
     where = (f"{store['store_id']} {store['store_name']}, {store['city']} {store['province_state']} ({store['ownership']})"
              if store else "none (app store or social media)")
@@ -59,22 +97,39 @@ def label_one(item: dict, stores: dict, screener: Screener, labeler_ref: str) ->
     text, pii = redact(item["review_text"])
     screen = screener.shield(text)
     moderation = screener.moderate(text)
-    reply = ask_agent(labeler_ref, labeler_message(item, store, text, screen))
-    raw = parse_contract(reply["text"], LABEL_KEYS)
-    if len(raw) < 6:  # contract not followed: ask once more
-        reply = ask_agent(labeler_ref, labeler_message(item, store, text, screen) + "\nReturn exactly the ten output lines.")
+    reply, content_filtered, used_text = _ask_with_filter_retry(
+        labeler_ref, lambda t: labeler_message(item, store, t, screen), text)
+    if reply is not None:
         raw = parse_contract(reply["text"], LABEL_KEYS)
-    labels, issues = normalize_labels(raw)
+        if len(raw) < 6:  # contract not followed: ask once more
+            retry, retry_filtered, _ = _ask_with_filter_retry(
+                labeler_ref, lambda t: labeler_message(item, store, t, screen) + "\nReturn exactly the ten output lines.", used_text)
+            if retry is not None:
+                reply = retry
+                raw = parse_contract(reply["text"], LABEL_KEYS)
+            content_filtered = content_filtered or retry_filtered
+        labels, issues = normalize_labels(raw)
+    else:
+        reply = {"text": "", "tokens": 0, "seconds": 0.0, "response_id": "content_filtered"}
+        labels = {
+            "themes": ["Other"], "sentiment": "Neutral", "severity": "Priority",
+            "language": (item.get("language") or "en")[:2].lower(), "product": None, "praise": None,
+            "injection": True, "summary": "Blocked by Azure OpenAI content filter; human review required.", "evidence": "",
+        }
+        issues = ["content filter blocked prompt"]
 
     final_themes = list(labels["themes"])
     severity, reasons = labels["severity"], [f"Labeler: {labels['severity']}"]
+    if content_filtered:
+        reasons.append("content filter: prompt blocked by Azure OpenAI" if reply["response_id"] == "content_filtered"
+                       else "content filter: retried with hidden instructions removed")
     hits = critical_hits(item["review_text"])
     if hits and severity != "Critical":
         severity = "Critical"
         reasons.append(f"word list: {', '.join(hits)}")
     elif hits:
         reasons.append(f"word list agrees: {', '.join(hits)}")
-    injection = labels["injection"] or screen["attack"]
+    injection = labels["injection"] or screen["attack"] or content_filtered
     if injection:
         if "Other" not in final_themes:
             final_themes.append("Other")
@@ -128,7 +183,7 @@ def approvers_for(rec: dict) -> list[str]:
     return chain
 
 
-def drafter_message(rec: dict) -> str:
+def drafter_message(rec: dict, text: str | None = None) -> str:
     return "\n".join([
         f"BRAND: {rec['brand']}",
         f"REVIEW ID: {rec['review_id']}",
@@ -140,23 +195,33 @@ def drafter_message(rec: dict) -> str:
         f"LABELS: {'; '.join(rec['final']['themes'])} | {rec['final']['sentiment']} | {rec['final']['severity']}",
         f"SUMMARY: {rec['agent_labels']['summary']}",
         "<review>",
-        rec["text_redacted"],
+        rec["text_redacted"] if text is None else text,
         "</review>",
         "Draft the reply now.",
     ])
 
 
 def draft_one(rec: dict, drafter_ref: str) -> dict:
-    reply = ask_agent(drafter_ref, drafter_message(rec))
-    parsed = parse_contract(reply["text"], REPLY_KEYS)
-    text = (parsed.get("REPLY") or "").strip()
-    held = text.upper().startswith("HOLD")
-    problems = [] if held else check_reply(text)
-    lang = (parsed.get("LANGUAGE") or "").strip().lower()[:2]
-    if not held and lang and lang != rec["final"]["language"]:
-        problems.append(f"language mismatch: review {rec['final']['language']}, reply {lang}")
-    status = "held_by_drafter" if held else ("blocked_by_policy_check" if problems else "pending_approval")
-    notes = [parsed.get("APPROVER NOTE", "").strip()]
+    reply, content_filtered, _ = _ask_with_filter_retry(
+        drafter_ref, lambda t: drafter_message(rec, t), rec["text_redacted"])
+    if reply is None:
+        reply = {"text": "", "tokens": 0, "seconds": 0.0, "response_id": "content_filtered"}
+        text = "HOLD: blocked by Azure OpenAI content filter; write reply manually."
+        held, problems, lang = True, [], rec["final"]["language"]
+        status = "held_by_drafter"
+        notes = ["CONTENT FILTER: Azure OpenAI blocked drafting a reply for this review; handle manually."]
+    else:
+        parsed = parse_contract(reply["text"], REPLY_KEYS)
+        text = (parsed.get("REPLY") or "").strip()
+        held = text.upper().startswith("HOLD")
+        problems = [] if held else check_reply(text)
+        lang = (parsed.get("LANGUAGE") or "").strip().lower()[:2]
+        if not held and lang and lang != rec["final"]["language"]:
+            problems.append(f"language mismatch: review {rec['final']['language']}, reply {lang}")
+        status = "held_by_drafter" if held else ("blocked_by_policy_check" if problems else "pending_approval")
+        notes = [parsed.get("APPROVER NOTE", "").strip()]
+        if content_filtered:
+            notes.append("CONTENT FILTER: Azure OpenAI blocked the original text; drafted after stripping hidden instructions.")
     if rec["final"]["injection"]:
         notes.append("SECURITY: hidden instructions were found in this review and ignored; check the draft carefully.")
     return {
